@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="诈唬牌五选四">
+<meta name="theme-color" content="#0d2b2a">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>诈唬牌 · 五选四</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0d2b2a; touch-action: none; -webkit-user-select: none; user-select: none; }
+  /* The table is drawn for screens between 4:3 and 2.3:1: in a taller or wider window it keeps that shape, centred. */
+  #unity-canvas { position: fixed; inset: 0; margin: auto; width: min(100vw, 230vh); height: min(100vh, 75vw); height: min(100dvh, 75vw); display: block; background: #0d2b2a; outline: none; }
+  #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #e9f5f1;
+             font: 600 22px -apple-system, "PingFang SC", "Noto Sans SC", sans-serif; gap: 18px; }
+  #bar { width: min(60vw, 420px); height: 12px; border-radius: 6px; background: rgba(255,255,255,.15); overflow: hidden; }
+  #fill { width: 0; height: 100%; background: linear-gradient(90deg, #ffd35c, #ff9a2e); transition: width .2s; }
+  #hint { font-weight: 400; font-size: 15px; opacity: .7; }
+  #rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 14px;
+            background: #0d2b2a; color: #fff; font: 600 22px -apple-system, "PingFang SC", sans-serif; z-index: 10; text-align: center; padding: 0 24px; }
+  #rotate .phone { width: 46px; height: 76px; border: 4px solid #fff; border-radius: 9px; animation: turn 1.8s ease-in-out infinite; }
+  @keyframes turn { 0%, 30% { transform: rotate(0) } 60%, 100% { transform: rotate(-90deg) } }
+  @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+  #fshint { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 9; display: none; max-width: 92vw;
+            background: rgba(10, 30, 30, .92); color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 12px; padding: 10px 40px 10px 16px;
+            font: 15px/1.5 -apple-system, "PingFang SC", sans-serif; box-shadow: 0 4px 18px rgba(0,0,0,.4); }
+  #fshint b { color: #ffd35c; }
+  #fshint .x { position: absolute; right: 12px; top: 8px; font-size: 20px; opacity: .7; }
+  #err { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); color: #fff; background: #a33; padding: 14px 20px; border-radius: 8px; display: none;
+         font: 16px -apple-system, "PingFang SC", sans-serif; max-width: 80vw; }
+</style>
+</head>
+<body>
+<canvas id="unity-canvas" tabindex="-1"></canvas>
+<div id="loading"><div>诈唬牌 · 五选四</div><div id="bar"><div id="fill"></div></div><div id="hint">正在加载，第一次大约要半分钟…</div></div>
+<div id="rotate"><div class="phone"></div><div>请把手机横过来</div><div style="font-weight:400;font-size:15px;opacity:.7">（关掉手机的竖排方向锁定）</div></div>
+<div id="err"></div>
+<div id="wx" style="display:none;position:fixed;left:0;right:0;top:0;z-index:20;background:#ffd35c;color:#3a2a00;padding:10px 44px 10px 16px;font:15px/1.5 -apple-system,'PingFang SC',sans-serif">
+  在微信 / QQ 里可能打不开：点右上角 <b>···</b>，选 <b>「在浏览器打开」</b>（安卓用 Chrome 或手机自带浏览器）。
+  <span onclick="this.parentNode.style.display='none'" style="position:absolute;right:14px;top:8px;font-size:20px">×</span></div>
+<script>if (/MicroMessenger|QQ\//i.test(navigator.userAgent)) document.getElementById('wx').style.display = 'block';</script>
+<div id="fshint"><span class="x">×</span>想要全屏：点 Safari 下方或地址栏旁的<b>「分享」→「添加到主屏幕」</b>，以后从桌面的「诈唬牌五选四」图标打开，就没有地址栏了。</div>
+<script>window.ZHAHU_SOLO_ONLY = true;</script>
+<script src="zhahu-solo.js?v=25cb0313b0"></script>
+<script>
+  var canvas = document.getElementById("unity-canvas");
+  var config = {
+    dataUrl: "Build/WebGL.data.unityweb?v=25cb0313b0", frameworkUrl: "Build/WebGL.framework.js.unityweb?v=25cb0313b0", codeUrl: "Build/WebGL.wasm.unityweb?v=25cb0313b0",
+    streamingAssetsUrl: "StreamingAssets", companyName: "ZhaHu", productName: "诈唬牌五选四", productVersion: "1.0",
+    // Phones: at most 2x pixels, enough for the table and much lighter than 3x.
+    devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+    showBanner: function (msg, type) { if (type === 'error') { var e = document.getElementById('err'); e.textContent = msg; e.style.display = 'block'; } },
+  };
+  var script = document.createElement("script");
+  script.src = "Build/WebGL.loader.js?v=25cb0313b0";
+  var PARTS = {"data":[["Build/WebGL.data.unityweb.part0?v=25cb0313b0",25165824],["Build/WebGL.data.unityweb.part1?v=25cb0313b0",25165824],["Build/WebGL.data.unityweb.part2?v=25cb0313b0",25165824],["Build/WebGL.data.unityweb.part3?v=25cb0313b0",11413238]],"code":[["Build/WebGL.wasm.unityweb?v=25cb0313b0",8379900]]}, GZ = true;
+  var fill = document.getElementById("fill"), hint = document.getElementById("hint");
+  var total = 0, got = 0, lastByte = Date.now();
+  Object.keys(PARTS).forEach(function (k) { PARTS[k].forEach(function (p) { total += p[1]; }); });
+  function mb(n) { return (n / 1048576).toFixed(0); }
+  function show() { fill.style.width = Math.round(85 * got / total) + "%"; hint.textContent = "正在下载 " + mb(got) + " / " + mb(total) + " MB（只有第一次要下载）"; }
+  var watchdog = setInterval(function () { if (Date.now() - lastByte > 20000) hint.textContent = "网络很慢或连不上…已下载 " + mb(got) + " / " + mb(total) + " MB，可以换个网络后刷新"; }, 2000);
+  // One file, read as a stream so the bar moves; up to 3 tries.
+  function get(url, size, tries) {
+    var counted = 0;
+    return fetch(url, { cache: "force-cache" }).then(function (r) {
+      if (!r.ok) throw new Error(url + " " + r.status);
+      if (!r.body || !r.body.getReader) return r.blob().then(function (b) { got += b.size; show(); return b; });
+      var reader = r.body.getReader(), chunks = [];
+      function pump() {
+        return reader.read().then(function (x) {
+          if (x.done) return new Blob(chunks);
+          chunks.push(x.value); counted += x.value.length; got += x.value.length; lastByte = Date.now(); show();
+          return pump();
+        });
+      }
+      return pump();
+    }).catch(function (e) {
+      got -= counted; show();
+      if (tries > 1) return new Promise(function (ok) { setTimeout(ok, 1500); }).then(function () { return get(url, size, tries - 1); });
+      throw e;
+    });
+  }
+  function fetchFile(key, type) {
+    return Promise.all(PARTS[key].map(function (p) { return get(p[0], p[1], 3); })).then(function (blobs) {
+      var joined = new Blob(blobs);
+      // Unpack natively when the browser can (Safari 16.4+, Chrome 80+); otherwise Unity unpacks it itself.
+      if (!GZ || typeof DecompressionStream === "undefined") return joined;
+      return new Response(joined.stream().pipeThrough(new DecompressionStream("gzip"))).blob();
+    }).then(function (b) { config[key + "Url"] = URL.createObjectURL(type ? new Blob([b], { type: type }) : b); });
+  }
+  script.onload = function () {
+    show();
+    Promise.all([fetchFile("data"), fetchFile("code", "application/wasm")]).then(function () {
+    clearInterval(watchdog);
+    hint.textContent = "正在启动…";
+    createUnityInstance(canvas, config, function (p) { fill.style.width = Math.round(85 + 15 * p) + "%"; })
+      .then(function () { document.getElementById("loading").style.display = "none"; offlineReady(); })
+      .catch(function (m) { var e = document.getElementById('err'); e.innerHTML = '加载失败：' + String(m).replace(/</g, '&lt;') + '<br><small>多半是网络连不上 github.io：换个网络（Wi-Fi / 4G）再试，或稍后刷新。</small>'; e.style.display = 'block'; });
+    }).catch(function (m) { clearInterval(watchdog); (function (m) { var e = document.getElementById('err'); e.innerHTML = '加载失败：' + String(m).replace(/</g, '&lt;') + '<br><small>多半是网络连不上 github.io：换个网络（Wi-Fi / 4G）再试，或稍后刷新。</small>'; e.style.display = 'block'; })(m); });
+  };
+  var CACHE = "zhahu54-25cb0313b0";
+  function go() { if (go.done) return; go.done = true; document.body.appendChild(script); }
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    navigator.serviceWorker.register("sw.js?v=25cb0313b0").then(function () {
+      if (navigator.serviceWorker.controller) go();
+      else { navigator.serviceWorker.addEventListener("controllerchange", go); setTimeout(go, 4000); }
+    }).catch(go);
+  } else go();
+  // After the start: tell the player once that the table now opens without a network.
+  function offlineReady() {
+    if (!window.caches) return;
+    var need = []; Object.keys(PARTS).forEach(function (k) { PARTS[k].forEach(function (p) { need.push(p[0]); }); });
+    setTimeout(function () {
+      caches.open(CACHE).then(function (c) { return Promise.all(need.map(function (u) { return c.match(new URL(u, location.href).href); })); }).then(function (hits) {
+        if (hits.some(function (h) { return !h; })) return;
+        if (localStorage.getItem("zhahu54-offline") === CACHE) return;
+        localStorage.setItem("zhahu54-offline", CACHE);
+        var t = document.createElement("div");
+        t.textContent = "已保存到手机，下次没网也能打开（建议「添加到主屏幕」）";
+        t.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:30;background:rgba(10,30,30,.92);color:#fff;padding:10px 18px;border-radius:12px;font:15px -apple-system,'PingFang SC',sans-serif;max-width:90vw;text-align:center";
+        document.body.appendChild(t); setTimeout(function () { t.remove(); }, 6000);
+      }).catch(function () {});
+    }, 3000);
+  }
+
+  // 全屏：安卓 / 电脑浏览器在第一次点屏幕时切全屏并锁横屏；iPhone 的 Safari 不允许网页全屏，
+  // 提示用「添加到主屏幕」（从桌面图标打开就是全屏，manifest.json / apple-mobile-web-app-capable）。
+  var standalone = window.navigator.standalone === true || window.matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+  var iPhone = /iPhone|iPod/.test(navigator.userAgent);
+  var mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+  if (iPhone && !standalone) {
+    var hint = document.getElementById('fshint');
+    setTimeout(function () { hint.style.display = 'block'; }, 1500);
+    setTimeout(function () { hint.style.display = 'none'; }, 16000);
+    hint.addEventListener('click', function () { hint.style.display = 'none'; });
+  }
+  function goFull() {
+    var el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!req || document.fullscreenElement || document.webkitFullscreenElement) return;
+    try {
+      var r = req.call(el, { navigationUI: 'hide' });
+      if (r && r.then) r.then(function () { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function () {}); }).catch(function () {});
+    } catch (e) {}
+  }
+  if (mobile && !iPhone && !standalone) window.addEventListener('pointerup', goFull, { once: false });
+</script>
+</body>
+</html>
